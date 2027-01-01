@@ -12,4 +12,16 @@ class CodeExtractorTest {
     @Test fun noKeyword() = assertNull(CodeExtractor.extract("快递已到，取件码在柜子 123456"))
     @Test fun noDigits() = assertNull(CodeExtractor.extract("验证码已发送"))
     @Test fun longNumberIgnored() = assertNull(CodeExtractor.extract("验证码 1234567890123"))
+
+    // —— 动态密码类短信（银行）——
+    @Test fun bankDynamicPassword() = assertEquals(
+        "073098",
+        CodeExtractor.extract("95508：【广发银行】切勿泄露动态密码！您尾号6294广发银行信用卡正在网上支付验证，交易金额：10.00；币种：印度卢比。动态密码：073098"),
+    )
+    @Test fun dynamicPasswordSimple() = assertEquals("582013", CodeExtractor.extract("您的动态密码为582013，5分钟内有效"))
+    @Test fun oneTimePassword() = assertEquals("4471", CodeExtractor.extract("一次性密码：4471，请勿转告他人"))
+
+    // —— 误判防护 ——
+    @Test fun yearIsNotACode() = assertNull(CodeExtractor.extract("Please verify your subscription for 2027 newsletter"))
+    @Test fun ambiguousFallbackIsRejected() = assertNull(CodeExtractor.extract("verify order 12345 shipped to box 67890"))
 }
