@@ -10,7 +10,7 @@ android {
         applicationId = "com.zbs.ntfybridge"
         minSdk = 30
         targetSdk = 35
-        versionCode = 16
+        versionCode = 17
         versionName = "1.3"
     }
     buildTypes {

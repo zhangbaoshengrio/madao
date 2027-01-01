@@ -11,7 +11,6 @@ import android.content.IntentFilter
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.util.Log
 
 /**
  * 事件驱动：只在有新通知 / 新广播时被系统唤醒，不轮询、不持有唤醒锁。
@@ -35,18 +34,23 @@ class NtfyListenerService : NotificationListenerService() {
             try {
                 process(text, Prefs.NTFY, "broadcast")
             } catch (t: Throwable) {
-                Log.e(TAG, "ntfy broadcast handling failed", t)
+                AppLog.e("处理 ntfy 广播出错", t)
             }
         }
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        AppLog.init(this)
+    }
+
     override fun onListenerConnected() {
-        Log.i(TAG, "listener connected")
+        AppLog.i("通知监听器已连接")
         registerNtfyReceiver()
     }
 
     override fun onListenerDisconnected() {
-        Log.w(TAG, "listener disconnected")
+        AppLog.w("通知监听器已断开")
         unregisterNtfyReceiver()
     }
 
@@ -66,7 +70,8 @@ class NtfyListenerService : NotificationListenerService() {
                 registerReceiver(ntfyReceiver, filter)
             }
             receiverRegistered = true
-        }.onFailure { Log.e(TAG, "register ntfy receiver failed", it) }
+            AppLog.i("已注册 ntfy 广播接收器（io.heckel.ntfy.MESSAGE_RECEIVED）")
+        }.onFailure { AppLog.e("注册 ntfy 广播接收器失败", it) }
     }
 
     private fun unregisterNtfyReceiver() {
@@ -79,7 +84,7 @@ class NtfyListenerService : NotificationListenerService() {
         try {
             handle(sbn)
         } catch (t: Throwable) {
-            Log.e(TAG, "handle failed for ${sbn.packageName}", t)
+            AppLog.e("处理通知出错：${sbn.packageName}", t)
         }
     }
 
@@ -99,13 +104,20 @@ class NtfyListenerService : NotificationListenerService() {
     /** 两条路径共用：提取 → 去重 → 记录 → 复制 → 填入。日志只记录来源和结果，不记录正文或验证码。 */
     private fun process(text: String, packageName: String, via: String) {
         val code = CodeExtractor.extract(text)
-        Log.i(TAG, "from $packageName via $via: textLen=${text.length} -> " +
-            if (code == null) "no code matched" else "code matched (len ${code.length})")
-        if (code == null) return
+        if (code == null) {
+            // 系统把含验证码的通知内容替换成占位文字时（Android 15/16 的敏感内容保护），单独标出来，方便一眼判断原因
+            val osRedacted = text.contains("Sensitive notification content hidden", ignoreCase = true)
+            AppLog.i("收到 $packageName（$via）：文字${text.length}字 -> 没有匹配到验证码" +
+                if (osRedacted) "；系统已隐藏通知内容（os_redacted）" else "")
+            return
+        }
 
         // 同一个验证码 30 秒内只处理一次（ntfy 会重复 post 通知，通知和广播两条路径也可能各来一次）
         val now = System.currentTimeMillis()
-        if (code == lastCode && now - lastAt < 30_000) return
+        if (code == lastCode && now - lastAt < 30_000) {
+            AppLog.i("收到 $packageName（$via）：验证码与 ${now - lastAt}ms 前的相同，已跳过")
+            return
+        }
         lastCode = code; lastAt = now
 
         val label = Prefs.PRESETS[packageName] ?: runCatching {
@@ -114,11 +126,13 @@ class NtfyListenerService : NotificationListenerService() {
         Prefs.setLastCode(this, code, label)
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("code", code))
-        if (Prefs.autoFill(this)) AutoFillService.request(code, Prefs.autoEnter(this))
+        val autoFill = Prefs.autoFill(this)
+        AppLog.i("收到 $packageName（$via）：文字${text.length}字 -> 识别到${code.length}位验证码，已复制到剪贴板；" +
+            "自动填入=${if (autoFill) "开" else "关"} 回车=${if (Prefs.autoEnter(this)) "开" else "关"}")
+        if (autoFill) AutoFillService.request(code, Prefs.autoEnter(this))
     }
 
     private companion object {
-        const val TAG = "Madao"
         const val NTFY_ACTION = "io.heckel.ntfy.MESSAGE_RECEIVED"
     }
 }

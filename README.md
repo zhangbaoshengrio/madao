@@ -18,6 +18,15 @@ ntfy 有绕过办法：在 ntfy 应用里 设置 → 高级（Advanced）→ 打
 
 注意：通知必须显示正文（不能被设为隐藏内容）；灭屏时只复制，不会填入。
 
+## 运行日志
+应用会自动把运行情况写进自己的日志文件（`files/madao.log`，最多约 512KB，自动滚动）。
+只记录来源、是否识别到验证码、系统是否隐藏了通知内容、填入与回车是否成功等，**不记录验证码和通知正文**。
+调试版可以用下面的命令读取：
+
+```
+adb shell run-as com.zbs.ntfybridge cat files/madao.log
+```
+
 ## 构建
 需要 JDK 17 和 Android SDK（compileSdk 35）。
 
@@ -37,6 +46,7 @@ app/src/main/java/com/zbs/ntfybridge/
   AutoFillService.kt      无障碍：填入并回车
   HomeActivity.kt         主界面（含深色模式）
   Prefs.kt                设置与来源列表
+  AppLog.kt / RollingLog.kt  应用自己的滚动日志
   ToggleView.kt           自绘开关（52×32dp，滑块始终在轨道内）
 logo/                     图标预览与深色版图标资源
 ```
