@@ -24,4 +24,10 @@ class CodeExtractorTest {
     // —— 误判防护 ——
     @Test fun yearIsNotACode() = assertNull(CodeExtractor.extract("Please verify your subscription for 2027 newsletter"))
     @Test fun ambiguousFallbackIsRejected() = assertNull(CodeExtractor.extract("verify order 12345 shipped to box 67890"))
+
+    // 监听器实际拼出来的文本：标题(主题名) + 正文 + bigText
+    @Test fun realNotificationTextFromCcb() {
+        val body = "95533：【建设银行】动态密码是589372，您尾号6989的龙卡信用卡境外网上支付10.00。任何索要动态密码的都是骗子，千万别给别人"
+        assertEquals("589372", CodeExtractor.extract("zhangbaosheng_rio\n$body\n$body"))
+    }
 }
